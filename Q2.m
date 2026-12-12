@@ -24,6 +24,9 @@ end
 aligned = tanh(gamma*(x-centre));
 alignedError = max(abs(U-aligned),[],1);
 lag = xc(end)-centre(end);
+[~,mid] = min(abs(t-T/2));
+firstHalf = (centre(mid)-centre(1))/t(mid);
+secondHalf = (centre(end)-centre(mid))/(T-t(mid));
 
 % Compare the two grids at their common nodes at the final time.
 [xf,Uf] = solveKink(L,x0,v,dx/2,dt/2,[0,T]);
@@ -33,11 +36,15 @@ estimate = 4*d/3;
 
 fprintf('Centre at T = %g: %.9f (exact %.2f)\n',T,centre(end),xc(end));
 fprintf('Mean speed: %.9f\n',(centre(end)-centre(1))/T);
+fprintf('Mean velocity [0,%g]: %.9f\n',t(mid),firstHalf);
+fprintf('Mean velocity [%g,%g]: %.9f\n',t(mid),T,secondHalf);
 fprintf('Centre lag: %.9g, gamma times lag: %.9g\n',lag,gamma*lag);
 fprintf('Maximum error before alignment: %.9g\n',rawError(end));
 fprintf('Maximum error after alignment: %.9g (%.1f%% reduction)\n', ...
     alignedError(end),100*(1-alignedError(end)/rawError(end)));
+fprintf('Maximum aligned error over all sampled times: %.9g\n',max(alignedError));
 fprintf('Fine-grid maximum error: %.9g\n',fineError);
+fprintf('Grid refinement error ratio: %.4f\n',rawError(end)/fineError);
 fprintf('Maximum common-node difference: %.9g\n',d);
 fprintf('Coarse error estimate 4d/3: %.9g (relative difference %.3f%%)\n', ...
     estimate,100*abs(estimate-rawError(end))/rawError(end));
@@ -89,13 +96,13 @@ height = 180;
 fig = figure('Visible','off','Color','w','Units','points', ...
     'Position',[40 40 width height],'InvertHardcopy','off');
 cleanup = onCleanup(@() close(fig));
-% Positions are in points on the PDF so the two panels have aligned axes.
 ax = axes(fig,'Units','points','Position',[32 37 208 113]);
 bx = axes(fig,'Units','points','Position',[286 37 162 113]);
 set([ax bx],'Box','off','TickDir','out','TickLength',[0.018 0.018], ...
     'LineWidth',0.60,'FontName','Times','FontSize',9.3,'Color','w', ...
     'XColor',axisInk,'YColor',axisInk,'Layer','top');
 
+% (a) Exact and numerical profiles
 hold(ax,'on');
 plot(ax,[-12,14],[0,0],'-','Color',guide,'LineWidth',0.55);
 times = [0,20,40];
@@ -110,7 +117,6 @@ for j = 1:numel(times)
     plot(ax,x(sampled),U(sampled,n),'LineStyle','none', ...
         'Marker',markers{j},'MarkerSize',4.4,'MarkerEdgeColor',colour, ...
         'MarkerFaceColor','white','LineWidth',0.86);
-    % Centre the time label over the vacant side of each rising profile.
     text(ax,xc(n)-1.0,0.48,sprintf('$t=%d$',times(j)),'Interpreter','latex', ...
         'Color',colour,'FontSize',9.8,'HorizontalAlignment','right');
 end
@@ -121,6 +127,7 @@ title(ax,'(a)   Moving kink','FontName','Times','FontWeight','normal', ...
     'FontSize',10.8,'Color',ink,'Units','normalized','Position',[0 1.08 0], ...
     'HorizontalAlignment','left');
 
+% (b) Maximum error before and after alignment
 hold(bx,'on');
 plot(bx,t,1e3*rawError,'-','Color',ink,'LineWidth',1.40);
 plot(bx,t,1e3*alignedError,'--','Color',orange,'LineWidth',1.25);
@@ -129,7 +136,6 @@ plot(bx,t(end),1e3*rawError(end),'o','MarkerSize',3.8, ...
 plot(bx,t(end),1e3*alignedError(end),'s','MarkerSize',4.2, ...
     'MarkerFaceColor','w','MarkerEdgeColor',orange,'LineWidth',0.9);
 set(bx,'XLim',[0 40.85],'YLim',[0 3.78],'XTick',0:10:40,'YTick',0:3);
-% An outside label column leaves every measured value visible.
 labelX = 41.9;
 text(bx,labelX,1e3*rawError(end),{'Before',sprintf('%.2f',1e3*rawError(end))}, ...
     'Color',ink,'FontName','Times','FontSize',9.1,'Clipping','off', ...
